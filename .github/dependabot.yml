@@ -34,3 +34,24 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+
+  - package-ecosystem: npm
+    directory: /test/support/orval
+    schedule:
+      interval: "daily"
+      timezone: "Europe/Paris"
+      time: "06:00"
+    commit-message:
+      prefix: "chore(deps)"
+    open-pull-requests-limit: 1
+    assignees:
+      - "lud"
+    groups:
+      npm-version-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      npm-security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"

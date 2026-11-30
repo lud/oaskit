@@ -1,0 +1,58 @@
+name: Orval Client Checks
+
+on:
+  push:
+    paths:
+      - "test/support/orval/**"
+      - ".github/workflows/orval.yaml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "test/support/orval/**"
+      - ".github/workflows/orval.yaml"
+  schedule:
+    # Daily, to catch advisories published against the locked dependencies
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: test/support/orval
+
+jobs:
+  audit:
+    # Run only on pull requests when the PR comes from another repository. This
+    # avoids to run the workflow twice on pull requests from the same repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name
+
+    name: "Audit and typecheck"
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: npm
+          cache-dependency-path: test/support/orval/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Audit Dependencies
+        run: npm audit
+
+      - name: Verify Registry Signatures
+        run: npm audit signatures
+
+      - name: Typecheck
+        run: npx tsc --noEmit -p .
