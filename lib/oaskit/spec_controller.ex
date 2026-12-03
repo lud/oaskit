@@ -7,7 +7,7 @@ defmodule Oaskit.SpecController do
   @behaviour Plug
 
   @moduledoc """
-  Controller for serving OpenAPI specifications in JSON format or Redoc UI.
+  Controller for serving OpenAPI specifications in JSON format, Redoc UI or Swagger UI.
 
   ## Serving the JSON spec
 
@@ -90,6 +90,30 @@ defmodule Oaskit.SpecController do
   following the [Redoc 3 migration
   guide](https://redocly.com/docs/redoc/v3.x/config-migration).
 
+  ## Showing Swagger UI
+
+  [Swagger UI](https://swagger.io/tools/swagger-ui/) is an interactive
+  alternative to Redoc, letting you try out requests from the browser.
+
+  Pass the absolute URL path of your JSON spec route with the `:swagger_ui`
+  option:
+
+      get "/openapi.json", Oaskit.SpecController, spec: MyAppWeb.ApiSpec
+      get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
+
+  The `:swagger_ui_config` option takes a map of [Swagger UI
+  options](https://swagger.io/docs/open-source-tools/swagger-ui/usage/configuration/),
+  given as is. The `"url"` and `"dom_id"` options are set by the controller.
+
+      get "/swagger", Oaskit.SpecController,
+        swagger_ui: "/openapi.json",
+        swagger_ui_config: %{"docExpansion" => "none"}
+
+  The page loads the script and stylesheet pinned to an exact version from
+  `https://cdn.jsdelivr.net`, checked with Subresource Integrity, and starts
+  Swagger UI from an inline script. If your application sets a Content Security
+  Policy on this route, allow that origin and `'unsafe-inline'`.
+
   ## Other options
 
   A `:resp_headers` option can be provided to set the response headers for the
@@ -109,6 +133,7 @@ defmodule Oaskit.SpecController do
       %{spec: module} -> Map.merge(opts, %{action: :serve_spec, spec: module})
       %{redoc: path} -> Map.merge(opts, %{action: :redoc, path: path})
       %{redoc3: path} -> Map.merge(opts, %{action: :redoc3, path: path})
+      %{swagger_ui: path} -> Map.merge(opts, %{action: :swagger_ui, path: path})
     end
   end
 
@@ -117,6 +142,7 @@ defmodule Oaskit.SpecController do
       %{action: :serve_spec} -> serve_spec(conn, opts)
       %{action: :redoc} -> serve_redoc(conn, opts)
       %{action: :redoc3} -> serve_redoc3(conn, opts)
+      %{action: :swagger_ui} -> serve_swagger_ui(conn, opts)
     end
   end
 
@@ -247,6 +273,45 @@ defmodule Oaskit.SpecController do
       |> encode_for_script()
 
     html = redoc3_ui(path, config)
+
+    conn
+    |> put_resp_content_type("text/html")
+    |> send_resp(200, html)
+  end
+
+  # Pinned to an exact version with SRI hashes, like Redoc.
+  @swagger_ui_version "5.36.0"
+  @swagger_ui_js_sri "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
+  @swagger_ui_css_sri "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
+  @swagger_ui_base "https://cdn.jsdelivr.net/npm/swagger-ui-dist@#{@swagger_ui_version}"
+
+  @swagger_ui """
+  <!DOCTYPE html>
+  <html>
+    <head>
+      <title>Swagger UI</title>
+      <meta charset="utf-8"/>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <link rel="stylesheet" href="#{@swagger_ui_base}/swagger-ui.css" integrity="#{@swagger_ui_css_sri}" crossorigin="anonymous">
+      <style>body {margin: 0;padding: 0;}</style>
+    </head>
+    <body>
+      <div id="swagger-ui"></div>
+      <script src="#{@swagger_ui_base}/swagger-ui-bundle.js" integrity="#{@swagger_ui_js_sri}" crossorigin="anonymous"></script>
+      <script>
+      window.ui = SwaggerUIBundle(Object.assign(<%= config %>,{url:<%= path %>,dom_id:"#swagger-ui"}))
+      </script>
+    </body>
+  </html>
+  """
+
+  EEx.function_from_string(:defp, :swagger_ui_html, @swagger_ui, [:path, :config])
+
+  # sobelow_skip ["XSS.SendResp"]
+  defp serve_swagger_ui(conn, params) do
+    path = encode_for_script(params.path)
+    config = encode_for_script(Map.get(params, :swagger_ui_config, %{}))
+    html = swagger_ui_html(path, config)
 
     conn
     |> put_resp_content_type("text/html")

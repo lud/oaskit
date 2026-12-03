@@ -38,6 +38,10 @@ defmodule Oaskit.TestWeb.Router do
         "hideDownloadButtons" => true
       }
 
+    get "/swagger", Oaskit.SpecController,
+      swagger_ui: "/generated/openapi.json",
+      swagger_ui_config: %{"docExpansion" => "none"}
+
     get "/redoc3", Oaskit.SpecController,
       redoc3: "/generated/openapi.json",
       redoc_config: %{"hideDownloadButtons" => true}
