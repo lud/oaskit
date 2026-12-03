@@ -141,6 +141,50 @@ defmodule Oaskit.SpecControllerTest do
       refute body =~ "Redoc.init"
     end
 
+    test "serves Swagger UI pinned with subresource integrity", %{conn: conn} do
+      conn = get(conn, ~p"/generated/swagger")
+
+      assert conn.status == 200
+      body = conn.resp_body
+
+      assert body =~
+               ~r{src="https://cdn\.jsdelivr\.net/npm/swagger-ui-dist@\d+\.\d+\.\d+/swagger-ui-bundle\.js" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"}
+
+      assert body =~ ~r{href="https://cdn\.jsdelivr\.net/npm/swagger-ui-dist@\d+\.\d+\.\d+/swagger-ui\.css" integrity="sha384-}
+      assert body =~ ~s{url:"/generated/openapi.json"}
+      assert body =~ ~s{"docExpansion":"none"}
+    end
+
+    test "Swagger UI points to a URL that serves a valid OpenAPI spec", %{conn: conn} do
+      body = get(conn, ~p"/generated/swagger").resp_body
+      [_, spec_url] = Regex.run(~r/url:("[^"]*")/, body)
+      spec_url = Jason.decode!(spec_url)
+
+      spec_conn = get(build_conn(), spec_url)
+      assert_json_content_type(spec_conn)
+      assert_is_spec(decode_spec(spec_conn))
+    end
+
+    test "documentation UI routes are not listed in the spec paths", %{conn: conn} do
+      paths = Map.keys(decode_spec(get(conn, ~p"/generated/openapi.json"))["paths"])
+
+      refute "/generated/swagger" in paths
+      refute "/generated/redoc" in paths
+      refute "/generated/redoc3" in paths
+      refute "/generated/openapi.json" in paths
+    end
+
+    test "Swagger UI config cannot override url and dom_id", %{conn: conn} do
+      opts =
+        SpecController.init(
+          swagger_ui: "/x.json",
+          swagger_ui_config: %{"url" => "/evil.json", "dom_id" => "#evil"}
+        )
+
+      body = SpecController.call(conn, opts).resp_body
+      assert body =~ ~s{url:"/x.json",dom_id:"#swagger-ui"}
+    end
+
     test "Redoc 3 disables telemetry unless configured", %{conn: conn} do
       body = get(conn, ~p"/generated/redoc3").resp_body
       assert body =~ ~s{"disableTelemetry":true}
@@ -154,12 +198,12 @@ defmodule Oaskit.SpecControllerTest do
       refute body =~ ~s{"disableTelemetry":true}
     end
 
-    for option <- [:redoc, :redoc3] do
+    for {option, config} <- [redoc: :redoc_config, redoc3: :redoc_config, swagger_ui: :swagger_ui_config] do
       test "#{option} escapes script end tags in path and config", %{conn: conn} do
         opts =
           SpecController.init([
             {unquote(option), "/</script><script>alert(1)//"},
-            {:redoc_config, %{"x" => "</script><script>alert(2)//"}}
+            {unquote(config), %{"x" => "</script><script>alert(2)//"}}
           ])
 
         body = SpecController.call(conn, opts).resp_body
