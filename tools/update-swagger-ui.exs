@@ -34,7 +34,8 @@ defmodule UpdateSwaggerUi do
       version_attr: "swagger_ui_version",
       files: [
         {@swagger_cdn <> "swagger-ui-bundle.js", "package/swagger-ui-bundle.js", "swagger_ui_js_sri"},
-        {@swagger_cdn <> "swagger-ui.css", "package/swagger-ui.css", "swagger_ui_css_sri"}
+        {@swagger_cdn <> "swagger-ui.css", "package/swagger-ui.css", "swagger_ui_css_sri"},
+        {@swagger_cdn <> "oauth2-redirect.js", "package/oauth2-redirect.js", "swagger_ui_oauth2_sri"}
       ]
     }
   ]

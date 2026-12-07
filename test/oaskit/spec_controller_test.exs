@@ -157,6 +157,37 @@ defmodule Oaskit.SpecControllerTest do
       assert body =~ ~s{"docExpansion":"none"}
     end
 
+    test "Swagger UI passes the oauth map to initOAuth", %{conn: conn} do
+      body = get(conn, ~p"/generated/swagger").resp_body
+      assert body =~ ~s{window.ui.initOAuth(}
+      assert body =~ ~s{"clientId":"test-client"}
+      assert body =~ ~s{"usePkceWithAuthorizationCodeGrant":true}
+    end
+
+    test "Swagger UI does not call initOAuth without option", %{conn: conn} do
+      body = SpecController.call(conn, SpecController.init(swagger_ui: "/x.json")).resp_body
+      refute body =~ "initOAuth"
+    end
+
+    test "escapes script end tags in the oauth map", %{conn: conn} do
+      opts =
+        SpecController.init(swagger_ui: "/x.json", swagger_ui_oauth: %{"a" => "</script>"})
+
+      body = SpecController.call(conn, opts).resp_body
+      refute body =~ ~s{"a":"</script>}
+      assert body =~ ~s{"a":"\\u003c/script>"}
+    end
+
+    test "serves the OAuth2 redirect page", %{conn: conn} do
+      conn = get(conn, ~p"/generated/oauth2-redirect.html")
+      assert conn.status == 200
+      assert [ct] = get_resp_header(conn, "content-type")
+      assert ct =~ "text/html"
+
+      assert conn.resp_body =~
+               ~r{src="https://cdn\.jsdelivr\.net/npm/swagger-ui-dist@\d+\.\d+\.\d+/oauth2-redirect\.js" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"}
+    end
+
     test "Swagger UI points to a URL that serves a valid OpenAPI spec", %{conn: conn} do
       body = get(conn, ~p"/generated/swagger").resp_body
       [_, spec_url] = Regex.run(~r/url:("[^"]*")/, body)

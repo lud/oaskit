@@ -109,6 +109,29 @@ defmodule Oaskit.SpecController do
         swagger_ui: "/openapi.json",
         swagger_ui_config: %{"docExpansion" => "none"}
 
+  The `:swagger_ui_oauth` option takes a map given as is to
+  [`ui.initOAuth`](https://swagger.io/docs/open-source-tools/swagger-ui/usage/oauth2/),
+  such as the client id, scopes or PKCE:
+
+      get "/swagger", Oaskit.SpecController,
+        swagger_ui: "/openapi.json",
+        swagger_ui_oauth: %{
+          "clientId" => "my-client",
+          "scopes" => "read write",
+          "usePkceWithAuthorizationCodeGrant" => true
+        }
+
+  The "Authorize" button of Swagger UI needs an OAuth2 redirect page, served by
+  your application. Swagger UI looks for `oauth2-redirect.html` in the same
+  folder as the docs page, so no other configuration is needed:
+
+      get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
+      get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
+
+  The page only loads `oauth2-redirect.js` from the CDN, with the same pinning
+  as above. The route must also be registered with your OAuth2 provider as a
+  redirect URI.
+
   The page loads the script and stylesheet pinned to an exact version from
   `https://cdn.jsdelivr.net`, checked with Subresource Integrity, and starts
   Swagger UI from an inline script. If your application sets a Content Security
@@ -131,6 +154,7 @@ defmodule Oaskit.SpecController do
       list when is_list(list) -> init(Map.new(list))
       %{spec: true} -> Map.merge(opts, %{action: :serve_spec, spec: :__provided__})
       %{spec: module} -> Map.merge(opts, %{action: :serve_spec, spec: module})
+      :swagger_ui_oauth2_redirect -> %{action: :swagger_ui_oauth2_redirect}
       %{redoc: path} -> Map.merge(opts, %{action: :redoc, path: path})
       %{redoc3: path} -> Map.merge(opts, %{action: :redoc3, path: path})
       %{swagger_ui: path} -> Map.merge(opts, %{action: :swagger_ui, path: path})
@@ -143,6 +167,7 @@ defmodule Oaskit.SpecController do
       %{action: :redoc} -> serve_redoc(conn, opts)
       %{action: :redoc3} -> serve_redoc3(conn, opts)
       %{action: :swagger_ui} -> serve_swagger_ui(conn, opts)
+      %{action: :swagger_ui_oauth2_redirect} -> serve_swagger_ui_oauth2_redirect(conn)
     end
   end
 
@@ -284,6 +309,7 @@ defmodule Oaskit.SpecController do
   @swagger_ui_version "5.36.0"
   @swagger_ui_js_sri "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
   @swagger_ui_css_sri "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
+  @swagger_ui_oauth2_sri "sha384-XuY48ztmqRBrZqX+bDrPUqkTumNohu9Bl+yztOEp/hDTS5qXIApmbiD04MrTFpjk"
   @swagger_ui_base "https://cdn.jsdelivr.net/npm/swagger-ui-dist@#{@swagger_ui_version}"
 
   @swagger_ui """
@@ -301,22 +327,49 @@ defmodule Oaskit.SpecController do
       <script src="#{@swagger_ui_base}/swagger-ui-bundle.js" integrity="#{@swagger_ui_js_sri}" crossorigin="anonymous"></script>
       <script>
       window.ui = SwaggerUIBundle(Object.assign(<%= config %>,{url:<%= path %>,dom_id:"#swagger-ui"}))
-      </script>
+      <%= if oauth do %>window.ui.initOAuth(<%= oauth %>)
+      <% end %>      </script>
     </body>
   </html>
   """
 
-  EEx.function_from_string(:defp, :swagger_ui_html, @swagger_ui, [:path, :config])
+  EEx.function_from_string(:defp, :swagger_ui_html, @swagger_ui, [:path, :config, :oauth])
 
   # sobelow_skip ["XSS.SendResp"]
   defp serve_swagger_ui(conn, params) do
     path = encode_for_script(params.path)
     config = encode_for_script(Map.get(params, :swagger_ui_config, %{}))
-    html = swagger_ui_html(path, config)
+
+    oauth =
+      case params do
+        %{swagger_ui_oauth: oauth} -> encode_for_script(oauth)
+        _ -> nil
+      end
+
+    html = swagger_ui_html(path, config, oauth)
 
     conn
     |> put_resp_content_type("text/html")
     |> send_resp(200, html)
+  end
+
+  @swagger_ui_oauth2_redirect """
+  <!doctype html>
+  <html lang="en-US">
+    <head>
+      <title>Swagger UI: OAuth2 Redirect</title>
+      <meta charset="utf-8"/>
+    </head>
+    <body>
+      <script src="#{@swagger_ui_base}/oauth2-redirect.js" integrity="#{@swagger_ui_oauth2_sri}" crossorigin="anonymous"></script>
+    </body>
+  </html>
+  """
+
+  defp serve_swagger_ui_oauth2_redirect(conn) do
+    conn
+    |> put_resp_content_type("text/html")
+    |> send_resp(200, @swagger_ui_oauth2_redirect)
   end
 
   defp disable_telemetry_by_default(config) do

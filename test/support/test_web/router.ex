@@ -40,7 +40,10 @@ defmodule Oaskit.TestWeb.Router do
 
     get "/swagger", Oaskit.SpecController,
       swagger_ui: "/generated/openapi.json",
-      swagger_ui_config: %{"docExpansion" => "none"}
+      swagger_ui_config: %{"docExpansion" => "none"},
+      swagger_ui_oauth: %{"clientId" => "test-client", "usePkceWithAuthorizationCodeGrant" => true}
+
+    get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
 
     get "/redoc3", Oaskit.SpecController,
       redoc3: "/generated/openapi.json",
