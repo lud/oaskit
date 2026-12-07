@@ -150,7 +150,9 @@ defmodule Oaskit.SpecControllerTest do
       assert body =~
                ~r{src="https://cdn\.jsdelivr\.net/npm/swagger-ui-dist@\d+\.\d+\.\d+/swagger-ui-bundle\.js" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"}
 
-      assert body =~ ~r{href="https://cdn\.jsdelivr\.net/npm/swagger-ui-dist@\d+\.\d+\.\d+/swagger-ui\.css" integrity="sha384-}
+      assert body =~
+               ~r{href="https://cdn\.jsdelivr\.net/npm/swagger-ui-dist@\d+\.\d+\.\d+/swagger-ui\.css" integrity="sha384-}
+
       assert body =~ ~s{url:"/generated/openapi.json"}
       assert body =~ ~s{"docExpansion":"none"}
     end
@@ -198,7 +200,11 @@ defmodule Oaskit.SpecControllerTest do
       refute body =~ ~s{"disableTelemetry":true}
     end
 
-    for {option, config} <- [redoc: :redoc_config, redoc3: :redoc_config, swagger_ui: :swagger_ui_config] do
+    for {option, config} <- [
+          redoc: :redoc_config,
+          redoc3: :redoc_config,
+          swagger_ui: :swagger_ui_config
+        ] do
       test "#{option} escapes script end tags in path and config", %{conn: conn} do
         opts =
           SpecController.init([

@@ -112,7 +112,7 @@ defmodule Oaskit.SpecController do
   The page loads the script and stylesheet pinned to an exact version from
   `https://cdn.jsdelivr.net`, checked with Subresource Integrity, and starts
   Swagger UI from an inline script. If your application sets a Content Security
-  Policy on this route, allow that origin and `'unsafe-inline'`.
+  Policy on this route, allow `https://cdn.jsdelivr.net` and `'unsafe-inline'` in both `script-src` (CDN script and inline script) and `style-src` (CDN stylesheet and inline `<style>`).
 
   ## Other options
 
@@ -200,8 +200,8 @@ defmodule Oaskit.SpecController do
   @redoc_sri "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
   @redoc_src "https://cdn.redoc.ly/redoc/v#{@redoc_version}/bundles/redoc.standalone.js"
 
-  @redoc3_version "3.2.0"
-  @redoc3_sri "sha384-soePwl0x1c2YjeKh+y64SAmVdaWUku+jlcELfXN/40dlTLEP+0/c3Bn+NrkOjL19"
+  @redoc3_version "3.3.0"
+  @redoc3_sri "sha384-Rfu16aiv7fZU3kQ8ylXhha2QJ0QpWkhSVC7wp2Ri8A2F2rY900eOn0XRsjnugbpa"
   @redoc3_src "https://cdn.redoc.ly/redoc/v#{@redoc3_version}/bundles/redoc.standalone.js"
 
   @redoc_ui """
@@ -279,7 +279,8 @@ defmodule Oaskit.SpecController do
     |> send_resp(200, html)
   end
 
-  # Pinned to an exact version with SRI hashes, like Redoc.
+  # Pinned to an exact version with SRI hashes, like Redoc. Maintained by
+  # ./tools/update-swagger-ui.exs
   @swagger_ui_version "5.36.0"
   @swagger_ui_js_sri "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
   @swagger_ui_css_sri "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"

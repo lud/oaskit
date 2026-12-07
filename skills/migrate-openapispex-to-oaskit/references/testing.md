@@ -159,7 +159,7 @@ document. Fix the document rather than the test.
 | `JSV.ValidationError` raised by your casting code (not by the valid_response helper) | The schema did not match the real data (e.g. an `enum` missing a value) and is now enforced: OpenApiSpex never applied it (a keyword used as a property name, no `type`…) | Fix the schema to match the data |
 | Error list length/order differs | JSV error structure differs from OpenApiSpex's | See `errors.md` |
 | 400 with `missing parameter id in path` | OpenApiSpex parameter with `name:` different from its key (`id: [in: :path, name: :run_id]`). Oaskit uses the key | Rename the key (`controllers.md`, "Parameters") |
-| A test requesting the Swagger UI route fails | Oaskit has no Swagger UI | Test the Redoc route instead, or remove the test (`spec-and-router.md`, "Router") |
+| A test requesting the Swagger UI route fails | The route was not migrated to `swagger_ui:` | Route it with `Oaskit.SpecController, swagger_ui: ...` (`spec-and-router.md`, "Router") and update the test |
 | 401 on endpoints whose operations declare `security:` | Validation plug without a `:security` option | `security: false` or a security plug (see `controllers.md`) |
 
 ## Slow or flaky suites

@@ -111,7 +111,7 @@ after that process and before the endpoint.
 |---|---|
 | `plug OpenApiSpex.Plug.PutApiSpec, module: MyAppWeb.ApiSpec` | `plug Oaskit.Plugs.SpecProvider, spec: MyAppWeb.ApiSpec` |
 | `get "/openapi", OpenApiSpex.Plug.RenderSpec, []` | `get "/openapi", Oaskit.SpecController, :show` (serves the OpenAPI document of the spec module set by the pipeline's spec provider plug), or `get "/openapi", Oaskit.SpecController, spec: MyAppWeb.ApiSpec` |
-| `get "/swaggerui", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi"` | `get "/docs", Oaskit.SpecController, redoc: "/api/openapi"` (Redoc, read-only. Oaskit has no Swagger UI.) |
+| `get "/swaggerui", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi"` | `get "/swaggerui", Oaskit.SpecController, swagger_ui: "/api/openapi"` (Swagger UI. Redoc is available with `redoc3:`.) |
 
 `Oaskit.SpecController` serves pretty JSON with `?pretty=1`. Tests that
 request the Swagger UI route must change with it.

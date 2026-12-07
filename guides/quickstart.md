@@ -462,6 +462,9 @@ Redoc lets you browse your API endpoints, view request and response schemas,
 and see examples. The `Oaskit.SpecController` documentation lists the Redoc
 options, including Redoc 2 support with the `:redoc` option.
 
+Swagger UI is available too, with the `:swagger_ui` option. It lets you try out
+requests from the browser.
+
 ## Ask for help!
 
 If anything is unclear, or if you would like to see more features, plase fill an
