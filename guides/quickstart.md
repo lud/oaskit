@@ -477,8 +477,8 @@ get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
 ```
 <!-- rdmx /:section -->
 
-The `Oaskit.SpecController` documentation describes the client to register on your OAuth2
-provider.
+The `Oaskit.SpecController` documentation describes the client to register on your
+OAuth2 provider.
 
 ## Ask for help!
 
