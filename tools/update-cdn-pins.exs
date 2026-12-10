@@ -1,19 +1,20 @@
 #!/usr/bin/env elixir
 Mix.install([:req])
 
-defmodule UpdateSwaggerUi do
+defmodule UpdateCdnPins do
   @moduledoc """
-  Pins the swagger-ui-dist assets used by `Oaskit.SpecController` to the latest
-  published release of the pinned major version and refreshes their Subresource
-  Integrity (SRI) hashes.
+  Pins the CDN assets used by `Oaskit.SpecController` (Redoc 2, Redoc 3 and
+  Swagger UI) to the latest published release of their major version and
+  refreshes their Subresource Integrity (SRI) hashes.
 
   Each CDN file is checked to be byte-identical to the file in the npm tarball
-  (itself checked against the registry integrity hash), then its `sha384` SRI
-  hash is written to the matching `@swagger_ui_*` module attributes in the
-  source file. It then compiles the project and runs the test suite. It fails
-  before changing anything when npm publishes a major version that has no pin.
+  (itself checked against the registry integrity hash). Once every file of every
+  pin is checked, the `@*_version` and `@*_sri` module attributes are written to
+  the source file. The project is then compiled and the test suite is run. It
+  fails before changing anything when a check fails, or when npm publishes a
+  major version that has no pin.
 
-      ./tools/update-swagger-ui.exs
+      ./tools/update-cdn-pins.exs
 
   The weekly CI workflow runs the same script and then fails if it produced any
   change.
@@ -22,6 +23,7 @@ defmodule UpdateSwaggerUi do
   @root Path.expand("..", __DIR__)
   @source Path.join(@root, "lib/oaskit/spec_controller.ex")
 
+  @redoc_cdn "https://cdn.redoc.ly/redoc/v~s/bundles/redoc.standalone.js"
   @swagger_cdn "https://cdn.jsdelivr.net/npm/swagger-ui-dist@~s/"
 
   # Each pin: npm package, pinned major version, version attribute in the source
@@ -29,35 +31,71 @@ defmodule UpdateSwaggerUi do
   # SRI attribute}.
   @pins [
     %{
+      package: "redoc",
+      major: 2,
+      version_attr: "redoc_version",
+      files: [{@redoc_cdn, "package/bundles/redoc.standalone.js", "redoc_sri"}]
+    },
+    %{
+      package: "redoc",
+      major: 3,
+      version_attr: "redoc3_version",
+      files: [{@redoc_cdn, "package/bundles/redoc.standalone.js", "redoc3_sri"}]
+    },
+    %{
       package: "swagger-ui-dist",
       major: 5,
       version_attr: "swagger_ui_version",
       files: [
-        {@swagger_cdn <> "swagger-ui-bundle.js", "package/swagger-ui-bundle.js", "swagger_ui_js_sri"},
+        {@swagger_cdn <> "swagger-ui-bundle.js", "package/swagger-ui-bundle.js",
+         "swagger_ui_js_sri"},
         {@swagger_cdn <> "swagger-ui.css", "package/swagger-ui.css", "swagger_ui_css_sri"},
-        {@swagger_cdn <> "oauth2-redirect.js", "package/oauth2-redirect.js", "swagger_ui_oauth2_sri"}
+        {@swagger_cdn <> "oauth2-redirect.js", "package/oauth2-redirect.js",
+         "swagger_ui_oauth2_sri"}
       ]
     }
   ]
 
   def run do
     releases_by_package =
-      @pins |> Enum.map(& &1.package) |> Enum.uniq() |> Map.new(&{&1, fetch_stable_releases(&1)})
+      @pins
+      |> Enum.map(& &1.package)
+      |> Enum.uniq()
+      |> Map.new(&{&1, fetch_stable_releases(&1)})
 
-    Enum.each(@pins, fn pin ->
-      check_unpinned_major!(pin.package, Map.fetch!(releases_by_package, pin.package))
+    Enum.each(releases_by_package, fn {package, releases} ->
+      check_unpinned_major!(package, releases)
     end)
 
-    Enum.each(@pins, fn pin ->
-      releases = Map.fetch!(releases_by_package, pin.package)
-      {version, dist} = latest_of_major!(pin.package, releases, pin.major)
-      version = Version.to_string(version)
-      log("latest #{pin.package} #{pin.major}.x version: #{version}")
+    attrs =
+      Enum.flat_map(@pins, fn pin ->
+        pin_attrs(pin, Map.fetch!(releases_by_package, pin.package))
+      end)
 
-      tarball = fetch_tarball!(dist)
-      update_source!(pin.version_attr, version)
+    source =
+      Enum.reduce(attrs, File.read!(@source), fn {attr, value}, source ->
+        replace_attr!(source, attr, value)
+      end)
 
-      Enum.each(pin.files, fn {cdn_template, tar_path, sri_attr} ->
+    File.write!(@source, source)
+
+    log("updated #{Path.relative_to(@source, @root)}")
+
+    mix!(["compile", "--force", "--warnings-as-errors"])
+    mix!(["test"])
+
+    log("done")
+  end
+
+  defp pin_attrs(pin, releases) do
+    {version, dist} = latest_of_major!(pin.package, releases, pin.major)
+    version = Version.to_string(version)
+    log("latest #{pin.package} #{pin.major}.x version: #{version}")
+
+    tarball = fetch_tarball!(dist)
+
+    sri_attrs =
+      Enum.map(pin.files, fn {cdn_template, tar_path, sri_attr} ->
         url = :io_lib.format(cdn_template, [version]) |> IO.iodata_to_binary()
         body = fetch_file(url)
         verify_against_npm!(body, tarball, tar_path, url)
@@ -66,16 +104,10 @@ defmodule UpdateSwaggerUi do
         log("file: #{url} (#{byte_size(body)} bytes, matches npm tarball)")
         log("sri: #{sri}")
 
-        update_source!(sri_attr, sri)
+        {sri_attr, sri}
       end)
-    end)
 
-    log("updated #{Path.relative_to(@source, @root)}")
-
-    mix!(["compile", "--force", "--warnings-as-errors"])
-    mix!(["test"])
-
-    log("done")
+    [{pin.version_attr, version} | sri_attrs]
   end
 
   defp fetch_stable_releases(package) do
@@ -102,7 +134,12 @@ defmodule UpdateSwaggerUi do
 
   defp check_unpinned_major!(package, releases) do
     {latest, _} = Enum.max_by(releases, &elem(&1, 0), Version)
-    max_pinned = for(%{package: ^package, major: m} <- @pins, do: m) |> Enum.max()
+
+    max_pinned =
+      @pins
+      |> Enum.filter(&(&1.package == package))
+      |> Enum.map(& &1.major)
+      |> Enum.max()
 
     if latest.major > max_pinned do
       fail("#{package} #{latest.major}.x is published but has no pin in #{@source}")
@@ -155,12 +192,8 @@ defmodule UpdateSwaggerUi do
     end
   end
 
-  defp sri_hash(bundle) do
-    "sha384-" <> Base.encode64(:crypto.hash(:sha384, bundle))
-  end
-
-  defp update_source!(attr, value) do
-    @source |> File.read!() |> replace_attr!(attr, value) |> then(&File.write!(@source, &1))
+  defp sri_hash(body) do
+    "sha384-" <> Base.encode64(:crypto.hash(:sha384, body))
   end
 
   defp replace_attr!(source, attr, value) do
@@ -191,13 +224,13 @@ defmodule UpdateSwaggerUi do
   end
 
   defp log(message) do
-    IO.puts([IO.ANSI.cyan(), "[update-swagger-ui] ", IO.ANSI.reset(), message])
+    IO.puts([IO.ANSI.cyan(), "[update-cdn-pins] ", IO.ANSI.reset(), message])
   end
 
   defp fail(message) do
-    IO.puts(:stderr, [IO.ANSI.red(), "[update-swagger-ui] ", message, IO.ANSI.reset()])
+    IO.puts(:stderr, [IO.ANSI.red(), "[update-cdn-pins] ", message, IO.ANSI.reset()])
     System.halt(1)
   end
 end
 
-UpdateSwaggerUi.run()
+UpdateCdnPins.run()

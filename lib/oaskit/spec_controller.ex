@@ -220,7 +220,7 @@ defmodule Oaskit.SpecController do
 
   # Redoc is loaded from the CDN pinned to an exact version and guarded with a
   # Subresource Integrity hash, so a compromised or swapped CDN bundle cannot
-  # execute in the browser. Both pins are maintained by ./tools/update-redoc.exs
+  # execute in the browser. All pins are maintained by ./tools/update-cdn-pins.exs
   @redoc_version "2.5.4"
   @redoc_sri "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
   @redoc_src "https://cdn.redoc.ly/redoc/v#{@redoc_version}/bundles/redoc.standalone.js"
@@ -305,7 +305,7 @@ defmodule Oaskit.SpecController do
   end
 
   # Pinned to an exact version with SRI hashes, like Redoc. Maintained by
-  # ./tools/update-swagger-ui.exs
+  # ./tools/update-cdn-pins.exs
   @swagger_ui_version "5.36.0"
   @swagger_ui_js_sri "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
   @swagger_ui_css_sri "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
