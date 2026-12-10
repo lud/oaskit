@@ -204,6 +204,7 @@ defmodule Oaskit.SpecControllerTest do
       refute "/generated/swagger" in paths
       refute "/generated/redoc" in paths
       refute "/generated/redoc3" in paths
+      refute "/generated/oauth2-redirect.html" in paths
       refute "/generated/openapi.json" in paths
     end
 

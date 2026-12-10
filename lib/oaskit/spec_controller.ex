@@ -151,10 +151,10 @@ defmodule Oaskit.SpecController do
   def init(opts) do
     case opts do
       :show -> %{action: :serve_spec, spec: :__provided__}
+      :swagger_ui_oauth2_redirect -> %{action: :swagger_ui_oauth2_redirect}
       list when is_list(list) -> init(Map.new(list))
       %{spec: true} -> Map.merge(opts, %{action: :serve_spec, spec: :__provided__})
       %{spec: module} -> Map.merge(opts, %{action: :serve_spec, spec: module})
-      :swagger_ui_oauth2_redirect -> %{action: :swagger_ui_oauth2_redirect}
       %{redoc: path} -> Map.merge(opts, %{action: :redoc, path: path})
       %{redoc3: path} -> Map.merge(opts, %{action: :redoc3, path: path})
       %{swagger_ui: path} -> Map.merge(opts, %{action: :swagger_ui, path: path})
@@ -327,8 +327,8 @@ defmodule Oaskit.SpecController do
       <script src="#{@swagger_ui_base}/swagger-ui-bundle.js" integrity="#{@swagger_ui_js_sri}" crossorigin="anonymous"></script>
       <script>
       window.ui = SwaggerUIBundle(Object.assign(<%= config %>,{url:<%= path %>,dom_id:"#swagger-ui"}))
-      <%= if oauth do %>window.ui.initOAuth(<%= oauth %>)
-      <% end %>      </script>
+      <%= if oauth do %>window.ui.initOAuth(<%= oauth %>)<% end %>
+      </script>
     </body>
   </html>
   """
