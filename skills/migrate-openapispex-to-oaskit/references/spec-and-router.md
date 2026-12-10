@@ -112,9 +112,25 @@ after that process and before the endpoint.
 | `plug OpenApiSpex.Plug.PutApiSpec, module: MyAppWeb.ApiSpec` | `plug Oaskit.Plugs.SpecProvider, spec: MyAppWeb.ApiSpec` |
 | `get "/openapi", OpenApiSpex.Plug.RenderSpec, []` | `get "/openapi", Oaskit.SpecController, :show` (serves the OpenAPI document of the spec module set by the pipeline's spec provider plug), or `get "/openapi", Oaskit.SpecController, spec: MyAppWeb.ApiSpec` |
 | `get "/swaggerui", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi"` | `get "/swaggerui", Oaskit.SpecController, swagger_ui: "/api/openapi"` (Swagger UI. Redoc is available with `redoc3:`.) |
+| `get "/oauth2-redirect.html", OpenApiSpex.Plug.SwaggerUIOAuth2Redirect, []` | `get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect` |
 
-`Oaskit.SpecController` serves pretty JSON with `?pretty=1`. Tests that
-request the Swagger UI route must change with it.
+`Oaskit.SpecController` serves pretty JSON with `?pretty=1`.
+
+The other options of `OpenApiSpex.Plug.SwaggerUI` become:
+
+- Swagger UI configuration keywords (`default_model_expand_depth: 3`,
+  `display_operation_id: true`…): the `swagger_ui_config:` map, with camelCase string
+  keys: `%{"defaultModelExpandDepth" => 3, "displayOperationId" => true}`.
+- `oauth: [client_id: "my-client", use_pkce_with_authorization_code_grant: true]`:
+  `swagger_ui_oauth: %{"clientId" => "my-client", "usePkceWithAuthorizationCodeGrant" =>
+  true}`.
+- `oauth2_redirect_url:`: route the redirect page in the same folder as the Swagger UI
+  route and remove the option, Swagger UI finds the page there. For another location, give
+  its absolute URL as `"oauth2RedirectUrl"` in `swagger_ui_config:`.
+- `paths:` (several specs): one Swagger UI route per spec.
+- `title:`, `layout:`, `csp_nonce_assign_key:`, `swagger_ui_js_bundle_url:`,
+  `swagger_ui_js_standalone_preset_url:`, `swagger_ui_css_url:`: remove them. The
+  controller serves its own page and pinned assets.
 
 ## Mix tasks and aliases
 

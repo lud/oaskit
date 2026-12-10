@@ -7,7 +7,8 @@ defmodule Oaskit.SpecController do
   @behaviour Plug
 
   @moduledoc """
-  Controller for serving OpenAPI specifications in JSON format, Redoc UI or Swagger UI.
+  Controller for serving OpenAPI specifications in JSON format, Redoc UI or
+  Swagger UI.
 
   ## Serving the JSON spec
 
@@ -128,14 +129,21 @@ defmodule Oaskit.SpecController do
       get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
       get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
 
-  The page only loads `oauth2-redirect.js` from the CDN, with the same pinning
-  as above. The route must also be registered with your OAuth2 provider as a
-  redirect URI.
+  The redirect page loads `oauth2-redirect.js` from the CDN, with the same
+  pinning as Swagger UI itself.
 
-  The page loads the script and stylesheet pinned to an exact version from
-  `https://cdn.jsdelivr.net`, checked with Subresource Integrity, and starts
-  Swagger UI from an inline script. If your application sets a Content Security
-  Policy on this route, allow `https://cdn.jsdelivr.net` and `'unsafe-inline'` in both `script-src` (CDN script and inline script) and `style-src` (CDN stylesheet and inline `<style>`).
+  On your OAuth2 provider, register a public client that uses PKCE, with the
+  absolute URL of the redirect page as a redirect URI, and give its id as
+  `"clientId"`. The `:swagger_ui_oauth` map is written in the page, so keep
+  client secrets out of it. Swagger UI requests the token from the browser:
+  allow your docs origin in the CORS settings of the provider's token endpoint.
+
+  The Swagger UI page loads the script and stylesheet pinned to an exact version
+  from `https://cdn.jsdelivr.net`, checked with Subresource Integrity, and
+  starts Swagger UI from an inline script. If your application sets a Content
+  Security Policy on these routes, allow `https://cdn.jsdelivr.net` and
+  `'unsafe-inline'` in both `script-src` (CDN script and inline script) and
+  `style-src` (CDN stylesheet and inline `<style>`).
 
   ## Other options
 

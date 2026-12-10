@@ -467,6 +467,7 @@ requests from the browser. To make its "Authorize" button work with OAuth2,
 pass the `:swagger_ui_oauth` map (given to `ui.initOAuth`) and serve the
 redirect page from the same folder as the docs page:
 
+<!-- rdmx :section name:swagger_ui_controller format: true -->
 ```elixir
 get "/swagger", Oaskit.SpecController,
   swagger_ui: "/openapi.json",
@@ -474,6 +475,10 @@ get "/swagger", Oaskit.SpecController,
 
 get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
 ```
+<!-- rdmx /:section -->
+
+The `Oaskit.SpecController` documentation describes the client to register on your OAuth2
+provider.
 
 ## Ask for help!
 
