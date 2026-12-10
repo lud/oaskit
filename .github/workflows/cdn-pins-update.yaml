@@ -1,4 +1,4 @@
-name: Redoc Version Pin
+name: CDN Version Pins
 
 on:
   schedule:
@@ -14,8 +14,8 @@ env:
   cache_vsn: "v1"
 
 jobs:
-  check_redoc:
-    name: "Check Redoc pin is up to date"
+  check_cdn_pins:
+    name: "Check CDN pins are up to date"
     runs-on: ubuntu-latest
 
     steps:
@@ -34,19 +34,19 @@ jobs:
           otp-version: ${{ steps.setup_beam.outputs.otp-version }}
           cache-version: ${{ env.cache_vsn }}
 
-      # Fetches the latest Redoc release, refreshes the pinned version and SRI
-      # hash, then compiles and tests. Fails here if the new bundle breaks the
-      # build or tests.
-      - name: Update Redoc pin
-        run: ./tools/update-redoc.exs
+      # Fetches the latest Redoc and Swagger UI releases, refreshes the pinned
+      # versions and SRI hashes, then compiles and tests. Fails here if a new
+      # file breaks the build or tests.
+      - name: Update CDN pins
+        run: ./tools/update-cdn-pins.exs
 
-      # If the previous step changed the pinned version, a newer Redoc has been
+      # If the previous step changed a pinned version, a newer release has been
       # published and needs to be committed. Fail the workflow to signal it.
-      - name: Fail if Redoc is outdated
+      - name: Fail if a pin is outdated
         run: |
           if ! git diff --quiet -- lib/oaskit/spec_controller.ex; then
-            echo "::error::Redoc pin is outdated. Run ./tools/update-redoc.exs and commit the result."
+            echo "::error::A CDN pin is outdated. Run ./tools/update-cdn-pins.exs and commit the result."
             git --no-pager diff -- lib/oaskit/spec_controller.ex
             exit 1
           fi
-          echo "Redoc pin is up to date."
+          echo "CDN pins are up to date."

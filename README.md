@@ -26,7 +26,7 @@ v3.1](https://spec.openapis.org/oas/v3.1.1.html).
 * Schemas are modules, plain Elixir maps, or JSON files: anything JSV accepts.
 * Response validation helpers for your tests.
 * Mix task for JSON file specification generation, and a controller to serve
-  the spec and a Redoc UI.
+  the spec, a Redoc UI and a Swagger UI.
 * Heavily inspired by [OpenApiSpex](https://hex.pm/packages/open_api_spex),
   which targets OpenAPI 3.0. Oaskit is the choice when you need OpenAPI 3.1.
 
@@ -243,12 +243,13 @@ mix openapi.dump MyAppWeb.ApiSpec --pretty -o priv/openapi.json
 ```
 <!-- rdmx /:section -->
 
-Or serve it, with a Redoc UI:
+Or serve it, with a Redoc UI or a Swagger UI:
 
 <!-- rdmx :section name:spec_controller format: true -->
 ```elixir
 get "/openapi.json", Oaskit.SpecController, spec: MyAppWeb.ApiSpec
 get "/docs", Oaskit.SpecController, redoc3: "/openapi.json"
+get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
 ```
 <!-- rdmx /:section -->
 
@@ -261,6 +262,5 @@ documentation.
 
 ## Roadmap
 
-* Serve Swagger UI.
 * Allow custom formatters for the `openapi.dump` Mix task, to support other
   output formats such as YAML.

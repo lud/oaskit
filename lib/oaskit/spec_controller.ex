@@ -7,7 +7,8 @@ defmodule Oaskit.SpecController do
   @behaviour Plug
 
   @moduledoc """
-  Controller for serving OpenAPI specifications in JSON format or Redoc UI.
+  Controller for serving OpenAPI specifications in JSON format, Redoc UI or
+  Swagger UI.
 
   ## Serving the JSON spec
 
@@ -90,6 +91,60 @@ defmodule Oaskit.SpecController do
   following the [Redoc 3 migration
   guide](https://redocly.com/docs/redoc/v3.x/config-migration).
 
+  ## Showing Swagger UI
+
+  [Swagger UI](https://swagger.io/tools/swagger-ui/) is an interactive
+  alternative to Redoc, letting you try out requests from the browser.
+
+  Pass the absolute URL path of your JSON spec route with the `:swagger_ui`
+  option:
+
+      get "/openapi.json", Oaskit.SpecController, spec: MyAppWeb.ApiSpec
+      get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
+
+  The `:swagger_ui_config` option takes a map of [Swagger UI
+  options](https://swagger.io/docs/open-source-tools/swagger-ui/usage/configuration/),
+  given as is. The `"url"` and `"dom_id"` options are set by the controller.
+
+      get "/swagger", Oaskit.SpecController,
+        swagger_ui: "/openapi.json",
+        swagger_ui_config: %{"docExpansion" => "none"}
+
+  The `:swagger_ui_oauth` option takes a map given as is to
+  [`ui.initOAuth`](https://swagger.io/docs/open-source-tools/swagger-ui/usage/oauth2/),
+  such as the client id, scopes or PKCE:
+
+      get "/swagger", Oaskit.SpecController,
+        swagger_ui: "/openapi.json",
+        swagger_ui_oauth: %{
+          "clientId" => "my-client",
+          "scopes" => "read write",
+          "usePkceWithAuthorizationCodeGrant" => true
+        }
+
+  The "Authorize" button of Swagger UI needs an OAuth2 redirect page, served by
+  your application. Swagger UI looks for `oauth2-redirect.html` in the same
+  folder as the docs page, so no other configuration is needed:
+
+      get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
+      get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
+
+  The redirect page loads `oauth2-redirect.js` from the CDN, with the same
+  pinning as Swagger UI itself.
+
+  On your OAuth2 provider, register a public client that uses PKCE, with the
+  absolute URL of the redirect page as a redirect URI, and give its id as
+  `"clientId"`. The `:swagger_ui_oauth` map is written in the page, so keep
+  client secrets out of it. Swagger UI requests the token from the browser:
+  allow your docs origin in the CORS settings of the provider's token endpoint.
+
+  The Swagger UI page loads the script and stylesheet pinned to an exact version
+  from `https://cdn.jsdelivr.net`, checked with Subresource Integrity, and
+  starts Swagger UI from an inline script. If your application sets a Content
+  Security Policy on these routes, allow `https://cdn.jsdelivr.net` and
+  `'unsafe-inline'` in both `script-src` (CDN script and inline script) and
+  `style-src` (CDN stylesheet and inline `<style>`).
+
   ## Other options
 
   A `:resp_headers` option can be provided to set the response headers for the
@@ -104,11 +159,13 @@ defmodule Oaskit.SpecController do
   def init(opts) do
     case opts do
       :show -> %{action: :serve_spec, spec: :__provided__}
+      :swagger_ui_oauth2_redirect -> %{action: :swagger_ui_oauth2_redirect}
       list when is_list(list) -> init(Map.new(list))
       %{spec: true} -> Map.merge(opts, %{action: :serve_spec, spec: :__provided__})
       %{spec: module} -> Map.merge(opts, %{action: :serve_spec, spec: module})
       %{redoc: path} -> Map.merge(opts, %{action: :redoc, path: path})
       %{redoc3: path} -> Map.merge(opts, %{action: :redoc3, path: path})
+      %{swagger_ui: path} -> Map.merge(opts, %{action: :swagger_ui, path: path})
     end
   end
 
@@ -117,6 +174,8 @@ defmodule Oaskit.SpecController do
       %{action: :serve_spec} -> serve_spec(conn, opts)
       %{action: :redoc} -> serve_redoc(conn, opts)
       %{action: :redoc3} -> serve_redoc3(conn, opts)
+      %{action: :swagger_ui} -> serve_swagger_ui(conn, opts)
+      %{action: :swagger_ui_oauth2_redirect} -> serve_swagger_ui_oauth2_redirect(conn)
     end
   end
 
@@ -169,13 +228,13 @@ defmodule Oaskit.SpecController do
 
   # Redoc is loaded from the CDN pinned to an exact version and guarded with a
   # Subresource Integrity hash, so a compromised or swapped CDN bundle cannot
-  # execute in the browser. Both pins are maintained by ./tools/update-redoc.exs
+  # execute in the browser. All pins are maintained by ./tools/update-cdn-pins.exs
   @redoc_version "2.5.4"
   @redoc_sri "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
   @redoc_src "https://cdn.redoc.ly/redoc/v#{@redoc_version}/bundles/redoc.standalone.js"
 
-  @redoc3_version "3.2.0"
-  @redoc3_sri "sha384-soePwl0x1c2YjeKh+y64SAmVdaWUku+jlcELfXN/40dlTLEP+0/c3Bn+NrkOjL19"
+  @redoc3_version "3.3.0"
+  @redoc3_sri "sha384-Rfu16aiv7fZU3kQ8ylXhha2QJ0QpWkhSVC7wp2Ri8A2F2rY900eOn0XRsjnugbpa"
   @redoc3_src "https://cdn.redoc.ly/redoc/v#{@redoc3_version}/bundles/redoc.standalone.js"
 
   @redoc_ui """
@@ -251,6 +310,74 @@ defmodule Oaskit.SpecController do
     conn
     |> put_resp_content_type("text/html")
     |> send_resp(200, html)
+  end
+
+  # Pinned to an exact version with SRI hashes, like Redoc. Maintained by
+  # ./tools/update-cdn-pins.exs
+  @swagger_ui_version "5.36.0"
+  @swagger_ui_js_sri "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
+  @swagger_ui_css_sri "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
+  @swagger_ui_oauth2_sri "sha384-XuY48ztmqRBrZqX+bDrPUqkTumNohu9Bl+yztOEp/hDTS5qXIApmbiD04MrTFpjk"
+  @swagger_ui_base "https://cdn.jsdelivr.net/npm/swagger-ui-dist@#{@swagger_ui_version}"
+
+  @swagger_ui """
+  <!DOCTYPE html>
+  <html>
+    <head>
+      <title>Swagger UI</title>
+      <meta charset="utf-8"/>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <link rel="stylesheet" href="#{@swagger_ui_base}/swagger-ui.css" integrity="#{@swagger_ui_css_sri}" crossorigin="anonymous">
+      <style>body {margin: 0;padding: 0;}</style>
+    </head>
+    <body>
+      <div id="swagger-ui"></div>
+      <script src="#{@swagger_ui_base}/swagger-ui-bundle.js" integrity="#{@swagger_ui_js_sri}" crossorigin="anonymous"></script>
+      <script>
+      window.ui = SwaggerUIBundle(Object.assign(<%= config %>,{url:<%= path %>,dom_id:"#swagger-ui"}))
+      <%= if oauth do %>window.ui.initOAuth(<%= oauth %>)<% end %>
+      </script>
+    </body>
+  </html>
+  """
+
+  EEx.function_from_string(:defp, :swagger_ui_html, @swagger_ui, [:path, :config, :oauth])
+
+  # sobelow_skip ["XSS.SendResp"]
+  defp serve_swagger_ui(conn, params) do
+    path = encode_for_script(params.path)
+    config = encode_for_script(Map.get(params, :swagger_ui_config, %{}))
+
+    oauth =
+      case params do
+        %{swagger_ui_oauth: oauth} -> encode_for_script(oauth)
+        _ -> nil
+      end
+
+    html = swagger_ui_html(path, config, oauth)
+
+    conn
+    |> put_resp_content_type("text/html")
+    |> send_resp(200, html)
+  end
+
+  @swagger_ui_oauth2_redirect """
+  <!doctype html>
+  <html lang="en-US">
+    <head>
+      <title>Swagger UI: OAuth2 Redirect</title>
+      <meta charset="utf-8"/>
+    </head>
+    <body>
+      <script src="#{@swagger_ui_base}/oauth2-redirect.js" integrity="#{@swagger_ui_oauth2_sri}" crossorigin="anonymous"></script>
+    </body>
+  </html>
+  """
+
+  defp serve_swagger_ui_oauth2_redirect(conn) do
+    conn
+    |> put_resp_content_type("text/html")
+    |> send_resp(200, @swagger_ui_oauth2_redirect)
   end
 
   defp disable_telemetry_by_default(config) do

@@ -462,6 +462,24 @@ Redoc lets you browse your API endpoints, view request and response schemas,
 and see examples. The `Oaskit.SpecController` documentation lists the Redoc
 options, including Redoc 2 support with the `:redoc` option.
 
+Swagger UI is available too, with the `:swagger_ui` option. It lets you try out
+requests from the browser. To make its "Authorize" button work with OAuth2,
+pass the `:swagger_ui_oauth` map (given to `ui.initOAuth`) and serve the
+redirect page from the same folder as the docs page:
+
+<!-- rdmx :section name:swagger_ui_controller format: true -->
+```elixir
+get "/swagger", Oaskit.SpecController,
+  swagger_ui: "/openapi.json",
+  swagger_ui_oauth: %{"clientId" => "my-client", "usePkceWithAuthorizationCodeGrant" => true}
+
+get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
+```
+<!-- rdmx /:section -->
+
+The `Oaskit.SpecController` documentation describes the client to register on your
+OAuth2 provider.
+
 ## Ask for help!
 
 If anything is unclear, or if you would like to see more features, plase fill an
