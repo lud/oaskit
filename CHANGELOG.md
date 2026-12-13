@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.19.0] - 2026-12-13
+
+**Swagger UI.** `Oaskit.SpecController` can now serve Swagger UI next to Redoc, for docs where readers try out requests from the browser. Thanks to Jiří Vrba for this contribution!
+
+    get "/openapi.json", Oaskit.SpecController, spec: MyAppWeb.ApiSpec
+    get "/swagger", Oaskit.SpecController, swagger_ui: "/openapi.json"
+    get "/oauth2-redirect.html", Oaskit.SpecController, :swagger_ui_oauth2_redirect
+
+The `:swagger_ui` option takes the path of your JSON spec route. The `:swagger_ui_config` option takes a map of Swagger UI options, and `:swagger_ui_oauth` a map given to `ui.initOAuth` (client id, scopes, PKCE). That last map is written in the page: use a public client with PKCE and keep client secrets out of it. The `oauth2-redirect.html` route is only needed for the "Authorize" button, and must be in the same folder as the docs page.
+
+Swagger UI is loaded from `https://cdn.jsdelivr.net`, pinned to version 5.36.0 and checked with Subresource Integrity, then started from an inline script. If you set a Content Security Policy on these routes, allow `https://cdn.jsdelivr.net` and `'unsafe-inline'` in both `script-src` and `style-src`.
+
+**Redoc 3.** The `:redoc3` option now serves Redoc 3.3.0 instead of 3.1.0.
+
+
+### 🚀 Features
+
+- Add support for Swagger UI (#181) – by Jiří Vrba
+
+### ⚙️ Miscellaneous Tasks
+
+- Remove specific env for ex_doc
+
 ## [0.18.0] - 2026-11-09
 
 ### 🚀 Features

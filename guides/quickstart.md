@@ -15,7 +15,7 @@ First, add Oaskit to your dependencies in `mix.exs`:
 ```elixir
 defp deps do
   [
-    {:oaskit, "~> 0.18"},
+    {:oaskit, "~> 0.19"},
   ]
 end
 ```
