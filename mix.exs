@@ -19,7 +19,8 @@ defmodule Oaskit.MixProject do
       deps: deps(),
       dialyzer: dialyzer(),
       modkit: modkit(),
-      versioning: versioning()
+      versioning: versioning(),
+      test_coverage: [tool: ExCoveralls]
     ]
   end
 
@@ -50,6 +51,7 @@ defmodule Oaskit.MixProject do
       # Test
       {:bandit, "~> 1.0", only: [:dev, :test]},
       {:jason, "~> 1.0", only: [:dev, :test]},
+      {:excoveralls, "~> 0.18", only: :test},
 
       # Dev
       {:phoenix, ">= 1.7.0", only: [:dev, :test]},
@@ -166,7 +168,8 @@ defmodule Oaskit.MixProject do
     [
       preferred_envs: [
         dialyzer: :test,
-        "oapi.phx.test": :test
+        "oapi.phx.test": :test,
+        "coveralls.lcov": :test
       ]
     ]
   end
