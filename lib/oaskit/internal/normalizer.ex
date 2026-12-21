@@ -1,5 +1,6 @@
 defmodule Oaskit.Internal.Normalizer do
   alias JSV.Helpers.MapExt
+  alias JSV.Normalizer, as: JSVNormalizer
   alias JSV.Schema
   alias Oaskit.Errors.NormalizeError
   alias Oaskit.Internal.NormalizationContext
@@ -400,7 +401,7 @@ defmodule Oaskit.Internal.Normalizer do
   end
 
   def to_json_decoded(data) do
-    {data, _acc} = JSV.Normalizer.normalize(data, [], [])
+    {data, _acc} = JSVNormalizer.normalize(data, [], [])
     data
   end
 
@@ -418,63 +419,29 @@ defmodule Oaskit.Internal.Normalizer do
     deep_normalize_schema(schema, ctx)
   end
 
-  # Scalar values
-  #
-  # At the top level this will have the following behaviour:
-  # * Booleans are valid schemas so we will store them.
-  # * Other scalar values are not valid but we do not care here, we store them.
-  #   They will be rejected on validation.
-  #
-  # When nested in a list or map, it's a sub schema value.
-
-  defp deep_normalize_schema(scalar, ctx)
-       when is_binary(scalar)
-       when is_number(scalar)
-       when is_boolean(scalar)
-       when is_nil(scalar) do
-    {scalar, ctx}
+  defp deep_normalize_schema(schema, ctx) do
+    JSVNormalizer.normalize(schema, ctx,
+      context: :schema,
+      descend: &Schema.descend_context/3,
+      on_general_atom: &normalize_schema_atom/3
+    )
   end
 
-  # Atom schemas
-  #
-  # When the atom is a module  that has already been normalized, we can just
-  # reuse the reference name of the schema.
-  defp deep_normalize_schema(module, ctx) when is_map_key(ctx.seen_schema_mods, module) do
-    refname = Map.fetch!(ctx.seen_schema_mods, module)
-    replacement = refname_to_schema(refname)
-    {replacement, ctx}
+  defp normalize_schema_atom(atom, :data, ctx) do
+    {Atom.to_string(atom), ctx}
   end
 
-  # Atom schemas
-  #
-  # When the atom is a module we will call the .json_schema() function from it,
-  # otherwise it's a sub schema value, we turn it into a string.
-  defp deep_normalize_schema(atom, ctx) when is_atom(atom) do
-    if Schema.schema_module?(atom) do
-      normalize_module_schema(atom, ctx)
-    else
-      deep_normalize_schema(Atom.to_string(atom), ctx)
+  defp normalize_schema_atom(atom, :schema, ctx) do
+    case ctx.seen_schema_mods do
+      %{^atom => refname} ->
+        {refname_to_schema(refname), ctx}
+
+      _ ->
+        case Schema.schema_module?(atom) do
+          true -> normalize_module_schema(atom, ctx)
+          false -> {Atom.to_string(atom), ctx}
+        end
     end
-  end
-
-  defp deep_normalize_schema(struct, ctx) when is_struct(struct) do
-    struct
-    |> JSV.Normalizer.Normalize.normalize()
-    |> deep_normalize_schema(ctx)
-  end
-
-  defp deep_normalize_schema(map, ctx) when is_map(map) do
-    {pairs, ctx} =
-      Enum.map_reduce(map, ctx, fn {k, v}, ctx ->
-        {v, ctx} = deep_normalize_schema(v, ctx)
-        {{ensure_binary_key(k), v}, ctx}
-      end)
-
-    {Map.new(pairs), ctx}
-  end
-
-  defp deep_normalize_schema(list, ctx) when is_list(list) do
-    Enum.map_reduce(list, ctx, &deep_normalize_schema/2)
   end
 
   defp normalize_module_schema(module, ctx) do
