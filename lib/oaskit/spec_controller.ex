@@ -233,8 +233,8 @@ defmodule Oaskit.SpecController do
   @redoc_sri "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
   @redoc_src "https://cdn.redoc.ly/redoc/v#{@redoc_version}/bundles/redoc.standalone.js"
 
-  @redoc3_version "3.3.0"
-  @redoc3_sri "sha384-Rfu16aiv7fZU3kQ8ylXhha2QJ0QpWkhSVC7wp2Ri8A2F2rY900eOn0XRsjnugbpa"
+  @redoc3_version "3.4.2"
+  @redoc3_sri "sha384-1KVnbECiaS0hgly5W5c0WSz8Lhq3/yfC25R+7iZeq6PMvSFVubjVkWUwkvkYGMzZ"
   @redoc3_src "https://cdn.redoc.ly/redoc/v#{@redoc3_version}/bundles/redoc.standalone.js"
 
   @redoc_ui """
