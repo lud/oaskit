@@ -16,6 +16,7 @@ defmodule Oaskit.SpecBuildCacheTest do
 
     @impl true
     def spec do
+      send(self(), :spec_called)
       PathsApiSpec.spec()
     end
   end
@@ -114,6 +115,38 @@ defmodule Oaskit.SpecBuildCacheTest do
     test "builds the responses variant with the :responses option", ctx do
       assert :ok = Oaskit.warmup_spec_cache(WarmupSpec, responses: true)
       assert {:ok, {_, _}} = WarmupSpec.cache({:get, ctx.request_key})
+      assert {:ok, {_, _}} = WarmupSpec.cache({:get, ctx.responses_key})
+    end
+
+    test "loads the spec once for both variants", ctx do
+      assert :ok = Oaskit.warmup_spec_cache(WarmupSpec, responses: true)
+      assert_received :spec_called
+      refute_received :spec_called
+
+      # Only the operations are compared, the JSV root differs on every build.
+      {request_ops, _} = Oaskit.build_spec!(WarmupSpec, cache: false)
+      {responses_ops, _} = Oaskit.build_spec!(WarmupSpec, cache: false, responses: true)
+      assert {:ok, {^request_ops, _}} = WarmupSpec.cache({:get, ctx.request_key})
+      assert {:ok, {^responses_ops, _}} = WarmupSpec.cache({:get, ctx.responses_key})
+      refute request_ops == responses_ops
+    end
+
+    test "does not load the spec when all variants are cached" do
+      assert :ok = Oaskit.warmup_spec_cache(WarmupSpec, responses: true)
+      assert_received :spec_called
+
+      assert :ok = Oaskit.warmup_spec_cache(WarmupSpec, responses: true)
+      assert :ok = Oaskit.warmup_spec_cache(WarmupSpec)
+      refute_received :spec_called
+    end
+
+    test "builds only the missing variant", ctx do
+      :ok = WarmupSpec.cache({:put, ctx.request_key, :already_cached})
+
+      assert :ok = Oaskit.warmup_spec_cache(WarmupSpec, responses: true)
+      assert_received :spec_called
+      refute_received :spec_called
+      assert {:ok, :already_cached} = WarmupSpec.cache({:get, ctx.request_key})
       assert {:ok, {_, _}} = WarmupSpec.cache({:get, ctx.responses_key})
     end
   end

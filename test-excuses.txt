@@ -6,11 +6,11 @@ coverage_command = "flock . mix coveralls.lcov"
 +++
 
 lib/mix/tasks/openapi.dump.ex:43-72 9fb4861833d5 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
-lib/oaskit.ex:368 336482fb7df5 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
-lib/oaskit.ex:375 c81f5c72eb62 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
-lib/oaskit.ex:387 06e6964174b6 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
-lib/oaskit.ex:408 b2f79a8826c9 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
-lib/oaskit.ex:448-450 a5ac191b37b1 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
+lib/oaskit.ex:394 336482fb7df5 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
+lib/oaskit.ex:401 c81f5c72eb62 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
+lib/oaskit.ex:413 06e6964174b6 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
+lib/oaskit.ex:434 b2f79a8826c9 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
+lib/oaskit.ex:478-480 a5ac191b37b1 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
 lib/oaskit/controller.ex:366 672ae6d7c699 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
 lib/oaskit/controller.ex:468-557 e6f9342809ad Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason
 lib/oaskit/controller.ex:592 75c74f9bd896 Baseline: untested before excuse was set up in the project (2026-12-22), to test, remove or excuse with a real reason

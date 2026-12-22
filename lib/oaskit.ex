@@ -300,15 +300,41 @@ defmodule Oaskit do
   @spec warmup_spec_cache(module, [{:responses, boolean}]) :: :ok
   def warmup_spec_cache(spec_module, opts \\ []) do
     # Tests use both builds: requests go through ValidateRequest and responses
-    # through Oaskit.Test. This is a cache hit when the application start/2
-    # callback already warmed the request build.
-    _ = build_spec!(spec_module, responses: false)
+    # through Oaskit.Test. The request build is already cached when the
+    # application start/2 callback warmed it.
+    #
+    # Keys are computed before loading the spec, so a variant change during the
+    # build cannot store the old spec under the new key.
+    requests_key = cache_key(spec_module, responses: false)
+    responses_key = cache_key(spec_module, responses: true)
 
-    if Keyword.get(opts, :responses, false) do
-      _ = build_spec!(spec_module, responses: true)
+    build_requests? = !cached?(spec_module, requests_key)
+    build_responses? = opts[:responses] && !cached?(spec_module, responses_key)
+
+    if build_requests? || build_responses? do
+      normal_spec = normalize_for_build!(spec_module)
+
+      if build_requests? do
+        _ = cached_build!(spec_module, requests_key, normal_spec, responses: false)
+      end
+
+      if build_responses? do
+        _ = cached_build!(spec_module, responses_key, normal_spec, responses: true)
+      end
     end
 
     :ok
+  end
+
+  defp cached_build!(spec_module, cache_key, normal_spec, opts) do
+    cached(spec_module, cache_key, fn -> build_normal_spec!(spec_module, normal_spec, opts) end)
+  end
+
+  defp cached?(spec_module, cache_key) do
+    case cache_lookup(spec_module, cache_key) do
+      {:halt, _} -> true
+      :cache_miss -> false
+    end
   end
 
   @spec cache_key(module, keyword) :: cache_key
@@ -413,11 +439,15 @@ defmodule Oaskit do
   end
 
   defp do_build_spec!(spec_module, opts) do
-    opts = build_opts(spec_module, opts)
+    build_normal_spec!(spec_module, normalize_for_build!(spec_module), opts)
+  end
 
-    spec_module.spec()
-    |> Normalizer.normalize!(spec_module: spec_module, private_extensions: true)
-    |> SpecBuilder.build_operations(opts)
+  defp build_normal_spec!(spec_module, normal_spec, opts) do
+    SpecBuilder.build_operations(normal_spec, build_opts(spec_module, opts))
+  end
+
+  defp normalize_for_build!(spec_module) do
+    Normalizer.normalize!(spec_module.spec(), spec_module: spec_module, private_extensions: true)
   end
 
   defp build_opts(spec_module, opts) do
