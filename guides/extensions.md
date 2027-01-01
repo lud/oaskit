@@ -45,7 +45,7 @@ end
 Both public and private extensions are available to you at runtime within your
 controller actions. They are stored in the `conn.private.oaskit.extensions` map.
 
-This is also acessible from your custom plugs that are defined after
+This is also accessible from your custom plugs that are defined after
 `Oaskit.Plugs.ValidateRequest` in the plug pipeline. Operations are matched
 after Phoenix selects a route, so those plugs are generally defined in the
 controller body from `use MyAppWeb, :controller`.
